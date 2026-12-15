@@ -25,6 +25,7 @@ def compute_TF_regulon(
     n_samples=30,
     n_cells=30,
     solver="direct",
+    max_edges=None,
 ):
     """Scan each candidate TF's regulon (targets and regulators) and save scores.
 
@@ -41,24 +42,27 @@ def compute_TF_regulon(
     rgv_model : str
         Path to a saved, trained RegVelo model directory (as produced by
         ``REGVELOVI.save``). Loaded via ``REGVELOVI.load(rgv_model, adata)`` to
-        access the inferred GRN, and passed as-is to ``rgv.tl.regulation_scanning``.
+        access the inferred GRN, and passed as-is to ``rgv.tl.regulation_scanning_pairs``.
     cluster_key : str
         ``adata.obs`` column used as the cluster label during scanning
     TF : str or list of str
         Candidate transcription factor(s) to scan.
     TERMINAL_STATES : list of str
-        Terminal-state labels passed to ``rgv.tl.regulation_scanning``.
+        Terminal-state labels passed to ``rgv.tl.regulation_scanning_pairs``.
     threshold : float, optional
         Absolute GRN-weight cutoff for retaining an edge as a target/regulator.
         Default ``0.4``.
     n_states : int, optional
-        Number of macrostates used by ``regulation_scanning``. Default ``7``.
+        Number of macrostates used by the scan. Default ``7``.
     n_samples : int, optional
         Number of samples drawn per scan. Default ``50``.
     n_cells : int, optional
-        Number of cells per macrostate, passed to ``rgv.tl.regulation_scanning``. Default ``30``.
+        Number of cells per macrostate. Default ``30``.
     solver : str, optional
-        Linear solver passed to ``rgv.tl.regulation_scanning``. Default ``"direct"``.
+        Linear solver passed to the scan. Default ``"direct"``.
+    max_edges : int, optional
+        If set, keep only the ``max_edges`` strongest (by absolute weight) targets and, separately,
+        regulators per TF. Default ``None`` (keep all edges above ``threshold``).
 
     Returns
     ----------
