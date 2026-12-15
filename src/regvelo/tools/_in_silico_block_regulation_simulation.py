@@ -11,6 +11,8 @@ def in_silico_block_regulation_simulation(
     target: str,
     n_samples: int = 30,
     effects: float = 0.0,
+    reg_vae: REGVELOVI | None = None,
+    
 ) -> AnnData:
     r"""Simulate in-silico blocking of a specific regulation between a regulator and a target gene.
 
@@ -28,18 +30,35 @@ def in_silico_block_regulation_simulation(
         Number of samples to generate during the simulation. Default is ``100``.
     effects
         Effect value to set for the (target, regulator) edge. Use ``0.0`` for a complete block.
+    reg_vae
+        Optional already loaded :class:`REGVELOVI` model (loaded with ``adata``). If given, it is
+        used instead of loading ``model`` from disk, which saves the loading time when many
+        regulations are scanned. Its GRN weight is changed only for the duration of the call and
+        restored afterwards, so the same object can be passed for every pair.
 
     Returns
     -------
     AnnData
         Updated :class:`AnnData` object with perturbation results added as new outputs.
     """
-    # Load model and clone GRN weights
-    reg_vae_perturb = REGVELOVI.load(model, adata)
-    perturb_GRN = reg_vae_perturb.module.v_encoder.fc1.weight.detach().clone()
-    perturb_GRN[[i == target for i in adata.var.index], [i == regulator for i in adata.var.index]] = effects
+    # Load model only if no preloaded model is supplied
+    if reg_vae is None:
+        reg_vae = REGVELOVI.load(model, adata)
+    reg_vae_perturb = reg_vae
+
+    var_names = adata.var.index
+    target_idx = np.flatnonzero(var_names == target)
+    regulator_idx = np.flatnonzero(var_names == regulator) 
     
-    reg_vae_perturb.module.v_encoder.fc1.weight.data = perturb_GRN
-    adata_target_perturb = reg_vae_perturb.add_regvelo_outputs_to_adata(adata=adata, n_samples=n_samples)
+    if target_idx.size == 0 or regulator_idx.size == 0:
+        raise ValueError(f"Regulator '{regulator}' or target '{target}' not found in adata.var.index.")
+
+    fc1_weight = reg_vae_perturb.module.v_encoder.fc1.weight
+    original_effect = fc1_weight.data[target_idx, regulator_idx].clone()
+    fc1_weight.data[target_idx, regulator_idx] = effects
+    try:
+        adata_target_perturb = reg_vae_perturb.add_regvelo_outputs_to_adata(adata=adata, n_samples=n_samples)
+    finally:
+        fc1_weight.data[target_idx, regulator_idx] = original_effect
 
     return adata_target_perturb
