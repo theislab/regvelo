@@ -1,7 +1,6 @@
 import numpy as np
 import pandas as pd
-from scipy.stats import ranksums, ttest_ind
-from sklearn.metrics import roc_auc_score
+from scipy.stats import rankdata, norm, ttest_ind
 from typing import Literal
 
 from ._utils import p_adjust_bh
@@ -35,26 +34,40 @@ def abundance_test(
     - "p-value" (unadjusted p-value),
     - "FDR adjusted p-value" (Benjamini-Hochberg corrected p-value).
     """
-    y = [1] * prob_raw.shape[0] + [0] * prob_pert.shape[0]
-    X = pd.concat([prob_raw, prob_pert], axis=0)
+    if method not in ("t-statistics", "likelihood"):
+        raise NotImplementedError("Supported methods are 't-statistics' and 'likelihood'.")
 
-    table = []
-    for i in range(prob_raw.shape[1]):
-        pred = np.array(X.iloc[:, i])
-        if np.sum(pred) == 0:
-            score, pval = np.nan, np.nan
-        else:
-            pval = ranksums(pred[np.array(y) == 0], pred[np.array(y) == 1], alternative = "less")[1]
-            if method == "t-statistics":
-                score = ttest_ind(pred[np.array(y) == 0], pred[np.array(y) == 1])[0]
-            elif method == "likelihood":
-                score = roc_auc_score(y, pred)
-            else:
-                raise NotImplementedError("Supported methods are 't-statistics' and 'likelihood'.")
+    # All columns (terminal states) are processed at once instead of in a Python loop.
+    raw = np.asarray(prob_raw, dtype=float)
+    pert = np.asarray(prob_pert, dtype=float)
+    n_raw, n_pert = raw.shape[0], pert.shape[0]
+    X = np.vstack([raw, pert])
 
-        table.append(np.expand_dims(np.array([score, pval]), 0))
+    # Columns whose total is zero are not testable (same rule as before).
+    empty = X.sum(axis=0) == 0
 
-    table = np.concatenate(table, axis=0)
-    table = pd.DataFrame(table, index=prob_raw.columns, columns=["coefficient", "p-value"])
+    # One ranking per column; reused for the Wilcoxon rank-sum p-value and the ROC AUC.
+    ranks = rankdata(X, axis=0)
+
+    # Wilcoxon rank-sum, alternative="less" (perturbed < raw); identical to scipy.stats.ranksums
+    rank_sum_pert = ranks[n_raw:].sum(axis=0)
+    expected = n_pert * (n_raw + n_pert + 1) / 2.0
+    z = (rank_sum_pert - expected) / np.sqrt(n_raw * n_pert * (n_raw + n_pert + 1) / 12.0)
+    pval = norm.cdf(z)
+
+    if method == "t-statistics":
+        with np.errstate(all="ignore"):
+            score = ttest_ind(pert, raw, axis=0)[0]
+    else:
+        # ROC AUC (raw = positive class) via the Mann-Whitney U relation; equals roc_auc_score
+        rank_sum_raw = ranks[:n_raw].sum(axis=0)
+        score = (rank_sum_raw - n_raw * (n_raw + 1) / 2.0) / (n_raw * n_pert)
+
+    score = np.where(empty, np.nan, score)
+    pval = np.where(empty, np.nan, pval)
+
+    table = pd.DataFrame(
+        np.column_stack([score, pval]), index=prob_raw.columns, columns=["coefficient", "p-value"]
+    )
     table["FDR adjusted p-value"] = p_adjust_bh(table["p-value"].tolist())
     return table
