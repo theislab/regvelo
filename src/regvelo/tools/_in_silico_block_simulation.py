@@ -50,13 +50,14 @@ def in_silico_block_simulation(
     perturb_GRN = reg_vae_perturb.module.v_encoder.fc1.weight.detach().clone()
 
     if customized_GRN is None:
+        var_names = adata.var.index
         for tf in TF:
-            # Boolean mask for the current TF
-            tf_mask = [i == tf for i in adata.var.index]
-            # Row mask: absolute values above cutoff for this TF
-            row_mask = (perturb_GRN[:, tf_mask].abs() > cutoff).cpu().numpy().reshape(-1)
-            # Assign the single effect value
-            perturb_GRN[row_mask, tf_mask] = effects
+            # Integer column index of the current TF (no per-gene Python loop)
+            tf_idx = np.flatnonzero(var_names == tf)
+            # Replace all weights above the cutoff in this TF's column with the single effect value
+            tf_cols = perturb_GRN[:, tf_idx]
+            tf_cols[tf_cols.abs() > cutoff] = effects
+            perturb_GRN[:, tf_idx] = tf_cols
         reg_vae_perturb.module.v_encoder.fc1.weight.data = perturb_GRN
     else:
         device = perturb_GRN.device
