@@ -1,3 +1,4 @@
+import numpy as np
 import torch
 from anndata import AnnData
 from typing import Union
