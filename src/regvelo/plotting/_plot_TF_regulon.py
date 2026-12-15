@@ -49,10 +49,10 @@ def plot_TF_regulon(
         and used to infer the GRN.
     cluster_key : str
         ``adata.obs`` column passed to ``rgv.tl.inferred_grn`` (the GRN grouping).
-    TF : str 
-        Candidate transcription factor(s) to scan.
-        The transcription factor of interest. Must be a key of both
-        ``coef_targets`` and ``coef_regulators`` and a gene in ``adata.var_names``.
+    TF : str or list of str
+        The transcription factor(s) of interest. Each must be a key of
+        ``coef_targets`` and/or ``coef_regulators`` and a gene in ``adata.var_names``.
+        If a list is given, every TF is plotted in turn.
     terminal_state_to_plot : str
         The single terminal state to rank edges for. Must match a column name in
         the coefficient tables in ``coef_targets``/``coef_regulators``.
@@ -101,7 +101,11 @@ def plot_TF_regulon(
             The top-hit gene names (targets if ``target_type == "targets"``,
             else regulators).
         """
-        coef = coef_targets[TF] if target_type == "targets" else coef_regulators[TF]
+        coef_table = coef_targets if target_type == "targets" else coef_regulators
+        if TF not in coef_table:
+            print(f"No {target_type} coefficients found for {TF} (nothing passed the threshold) - skipping.")
+            return None
+        coef = coef_table[TF]
         state_coef = coef.sort_values(by=terminal_state_to_plot, ascending=False)[:n_hits][terminal_state_to_plot]
 
         df = pd.DataFrame({"Gene": state_coef.index.tolist(), "Score": np.array(state_coef)})
