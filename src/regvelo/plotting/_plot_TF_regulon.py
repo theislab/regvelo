@@ -154,6 +154,9 @@ def plot_TF_regulon(
 
         return top_hits
 
+    if isinstance(TF, str):
+        TF = [TF]
+
     valid = {"prior", "inferred", "both"}
     if GRN_to_use not in valid:
         raise ValueError(f"GRN_to_use must be one of {sorted(valid)}, got {GRN_to_use!r}")
@@ -170,8 +173,11 @@ def plot_TF_regulon(
     if GRN_to_use in ("inferred", "both"):
         plans.append(("inferred", GRN_infer))
 
-    for label, grn in plans:
-        top_targets   = plot_regulon(TF, terminal_state_to_plot, label, grn, "targets", n_hits)
-        top_regulators = plot_regulon(TF, terminal_state_to_plot, label, grn, "regulators", n_hits)
-        rgv.pl.plot_grn_weight(adata, vae, TF, top_targets, device=device)
-        rgv.pl.plot_grn_weight(adata, vae, TF, top_regulators, device=device)
+    for tf in TF:
+        for label, grn in plans:
+            top_targets = plot_regulon(tf, terminal_state_to_plot, label, grn, "targets", n_hits)
+            top_regulators = plot_regulon(tf, terminal_state_to_plot, label, grn, "regulators", n_hits)
+            if top_targets is not None:
+                rgv.pl.plot_grn_weight(adata, vae, tf, top_targets, device=device)
+            if top_regulators is not None:
+                rgv.pl.plot_grn_weight(adata, vae, tf, top_regulators, device=device)
