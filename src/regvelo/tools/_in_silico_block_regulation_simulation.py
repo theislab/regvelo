@@ -19,7 +19,7 @@ def in_silico_block_regulation_simulation(
     Parameters
     ----------
     model
-        Path to the pretrained :class:`REGVELOVI` model.
+        Path to the pretrained :class:`REGVELOVI` model.  Only used if ``reg_vae`` is ``None``.
     adata
         Annotated data matrix containing gene expression and cell-specific information.
     regulator
@@ -46,6 +46,7 @@ def in_silico_block_regulation_simulation(
         reg_vae = REGVELOVI.load(model, adata)
     reg_vae_perturb = reg_vae
 
+    # Positions of target (row) and regulator (column) in the GRN
     var_names = adata.var.index
     target_idx = np.flatnonzero(var_names == target)
     regulator_idx = np.flatnonzero(var_names == regulator) 
@@ -53,6 +54,8 @@ def in_silico_block_regulation_simulation(
     if target_idx.size == 0 or regulator_idx.size == 0:
         raise ValueError(f"Regulator '{regulator}' or target '{target}' not found in adata.var.index.")
 
+    # Change only the single (target, regulator) weight in place and restore it afterwards
+    # (instead of cloning the full GRN matrix and replacing the weight tensor)
     fc1_weight = reg_vae_perturb.module.v_encoder.fc1.weight
     original_effect = fc1_weight.data[target_idx, regulator_idx].clone()
     fc1_weight.data[target_idx, regulator_idx] = effects
