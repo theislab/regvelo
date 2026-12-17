@@ -49,10 +49,10 @@ def plot_TF_regulon(
         and used to infer the GRN.
     cluster_key : str
         ``adata.obs`` column passed to ``rgv.tl.inferred_grn`` (the GRN grouping).
-    TF : str 
-        Candidate transcription factor(s) to scan.
-        The transcription factor of interest. Must be a key of both
-        ``coef_targets`` and ``coef_regulators`` and a gene in ``adata.var_names``.
+    TF : str or list of str
+        The transcription factor(s) of interest. Each must be a key of
+        ``coef_targets`` and/or ``coef_regulators`` and a gene in ``adata.var_names``.
+        If a list is given, every TF is plotted in turn.
     terminal_state_to_plot : str
         The single terminal state to rank edges for. Must match a column name in
         the coefficient tables in ``coef_targets``/``coef_regulators``.
@@ -101,7 +101,11 @@ def plot_TF_regulon(
             The top-hit gene names (targets if ``target_type == "targets"``,
             else regulators).
         """
-        coef = coef_targets[TF] if target_type == "targets" else coef_regulators[TF]
+        coef_table = coef_targets if target_type == "targets" else coef_regulators
+        if TF not in coef_table:
+            print(f"No {target_type} coefficients found for {TF} (nothing passed the threshold) - skipping.")
+            return None
+        coef = coef_table[TF]
         state_coef = coef.sort_values(by=terminal_state_to_plot, ascending=False)[:n_hits][terminal_state_to_plot]
 
         df = pd.DataFrame({"Gene": state_coef.index.tolist(), "Score": np.array(state_coef)})
@@ -150,6 +154,9 @@ def plot_TF_regulon(
 
         return top_hits
 
+    if isinstance(TF, str):
+        TF = [TF]
+
     valid = {"prior", "inferred", "both"}
     if GRN_to_use not in valid:
         raise ValueError(f"GRN_to_use must be one of {sorted(valid)}, got {GRN_to_use!r}")
@@ -166,8 +173,11 @@ def plot_TF_regulon(
     if GRN_to_use in ("inferred", "both"):
         plans.append(("inferred", GRN_infer))
 
-    for label, grn in plans:
-        top_targets   = plot_regulon(TF, terminal_state_to_plot, label, grn, "targets", n_hits)
-        top_regulators = plot_regulon(TF, terminal_state_to_plot, label, grn, "regulators", n_hits)
-        rgv.pl.plot_grn_weight(adata, vae, TF, top_targets, device=device)
-        rgv.pl.plot_grn_weight(adata, vae, TF, top_regulators, device=device)
+    for tf in TF:
+        for label, grn in plans:
+            top_targets = plot_regulon(tf, terminal_state_to_plot, label, grn, "targets", n_hits)
+            top_regulators = plot_regulon(tf, terminal_state_to_plot, label, grn, "regulators", n_hits)
+            if top_targets is not None:
+                rgv.pl.plot_grn_weight(adata, vae, tf, top_targets, device=device)
+            if top_regulators is not None:
+                rgv.pl.plot_grn_weight(adata, vae, tf, top_regulators, device=device)
