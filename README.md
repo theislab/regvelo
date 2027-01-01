@@ -14,6 +14,8 @@ RegVelo's key applications
 - Estimate intrinsic and extrinsic velocity uncertainty [Gayoso et al. (2024)](https://www.nature.com/articles/s41592-023-01994-w).
 - Estimate regulon perturbation effects via CellRank framework ([Lange et al. (2022)](https://www.nature.com/articles/s41592-021-01346-6), [Weiler et al. (2024)](https://www.nature.com/articles/s41592-024-02303-9)).
 
+**Newest update (2026-12-17):** The development version ships a sped-up perturbation screening for GRN links.
+
 
 ## Getting started
 
