@@ -37,6 +37,13 @@ def abundance_test(
     if method not in ("t-statistics", "likelihood"):
         raise NotImplementedError("Supported methods are 't-statistics' and 'likelihood'.")
 
+    # The computation below is positional, so match the perturbed columns to the raw ones by name
+    # (as pd.concat did before). Columns only in prob_pert are ignored.
+    missing = [c for c in prob_raw.columns if c not in prob_pert.columns]
+    if missing:
+        raise ValueError(f"prob_pert is missing columns present in prob_raw: {missing}.")
+    prob_pert = prob_pert.loc[:, prob_raw.columns]
+
     # All columns (terminal states) are processed at once instead of in a Python loop.
     raw = np.asarray(prob_raw, dtype=float)
     pert = np.asarray(prob_pert, dtype=float)
